@@ -1,4 +1,6 @@
+import { useQuery } from '@tanstack/react-query'
 import Modal from '@/components/shared/Modal'
+import { supabase } from '@/lib/supabase'
 import { AlertTriangle, ImageOff } from 'lucide-react'
 import { STATUS_LABELS } from '@/lib/utils'
 import type { DuplicateMatch } from '@/lib/duplicates'
@@ -17,6 +19,25 @@ export default function DuplicateWarningModal({
   onSaveAnyway: () => void
   saving?: boolean
 }) {
+  // Si la portada (clothes.image_url) está vacía, buscamos la primera foto en clothe_images
+  const missingIds = matches.filter((m) => !m.clothe.image_url).map((m) => m.clothe.id)
+  const { data: fallbackImgs } = useQuery({
+    queryKey: ['dup-fallback-images', missingIds],
+    enabled: open && missingIds.length > 0,
+    queryFn: async () => {
+      const { data } = await supabase
+        .from('clothe_images')
+        .select('clothe_id, url, position')
+        .in('clothe_id', missingIds)
+        .order('position', { ascending: true })
+      const map: Record<string, string> = {}
+      for (const r of (data ?? []) as { clothe_id: string; url: string }[]) {
+        if (!map[r.clothe_id]) map[r.clothe_id] = r.url
+      }
+      return map
+    },
+  })
+
   return (
     <Modal open={open} onClose={onCancel} title="¿Ya la tienes?">
       <div className="space-y-4">
@@ -30,8 +51,8 @@ export default function DuplicateWarningModal({
           {matches.map(({ clothe, reasons }) => (
             <li key={clothe.id} className="card p-2 flex items-center gap-3">
               <div className="w-16 h-16 rounded-lg overflow-hidden bg-surface-soft shrink-0">
-                {clothe.image_url ? (
-                  <img src={clothe.image_url} alt="" className="w-full h-full object-cover" />
+                {(clothe.image_url ?? fallbackImgs?.[clothe.id]) ? (
+                  <img src={(clothe.image_url ?? fallbackImgs?.[clothe.id])!} alt="" className="w-full h-full object-cover" />
                 ) : (
                   <div className="w-full h-full flex items-center justify-center">
                     <ImageOff className="w-6 h-6 text-muted/50" />

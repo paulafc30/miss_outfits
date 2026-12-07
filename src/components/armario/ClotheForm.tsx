@@ -60,7 +60,7 @@ export default function ClotheForm({
 }) {
   const { user } = useAuth()
   const { data: categories = [] } = useCategories()
-  const { data: locations = [] } = useLocations()
+  const { data: locations = [], refetch: refetchLocations } = useLocations()
   const createLocation = useCreateLocation()
   const renameLocation = useRenameLocation()
   const deleteLocation = useDeleteLocation()
@@ -103,6 +103,11 @@ export default function ClotheForm({
   const [fetchingPreview, setFetchingPreview] = useState(false)
   const [suggestedColor, setSuggestedColor] = useState<string | null>(null)
   const [suggestionDismissed, setSuggestionDismissed] = useState(false)
+
+  // al abrir el formulario, relee las ubicaciones por si la lista guardada estuviera desactualizada
+  useEffect(() => {
+    if (open) void refetchLocations()
+  }, [open, refetchLocations])
 
   useEffect(() => {
     if (!open) return
@@ -456,18 +461,31 @@ export default function ClotheForm({
 
         <div>
           <label className="label">Ubicación</label>
-          <div className="flex gap-2">
-            <select
-              className="input flex-1"
-              value={locationId}
-              onChange={(e) => setLocationId(e.target.value)}
-            >
-              <option value="">— Sin ubicación —</option>
-              {locations.map((l) => (
-                <option key={l.id} value={l.id}>{l.name}</option>
-              ))}
-            </select>
-            {locationId && (
+          {/* Todas las ubicaciones a la vista (con scroll si son muchas), en vez de un desplegable */}
+          <div className="flex flex-wrap gap-2 max-h-44 overflow-y-auto pr-1" role="radiogroup" aria-label="Ubicación">
+            {[{ id: '', name: 'Sin ubicación' }, ...locations].map((l) => {
+              const active = locationId === l.id
+              return (
+                <button
+                  key={l.id || 'none'}
+                  type="button"
+                  role="radio"
+                  aria-checked={active}
+                  onClick={() => setLocationId(l.id)}
+                  className={cx(
+                    'px-3 py-1.5 rounded-full text-sm font-medium border-2 transition max-w-full truncate',
+                    active
+                      ? 'border-brand-600 bg-brand-soft text-ink'
+                      : 'border-line bg-surface text-muted hover:text-ink hover:border-muted/40',
+                  )}
+                >
+                  {l.name}
+                </button>
+              )
+            })}
+          </div>
+          {locationId && !locationMode && (
+            <div className="flex gap-2 mt-2">
               <button
                 type="button"
                 onClick={() => {
@@ -475,23 +493,19 @@ export default function ClotheForm({
                   setNewLocationName(locations.find((l) => l.id === locationId)?.name ?? '')
                   setLocationMode('rename')
                 }}
-                aria-label="Renombrar ubicación seleccionada"
-                className="btn-secondary px-3"
+                className="btn-secondary text-xs px-3 py-1.5"
               >
-                <Pencil className="w-4 h-4" />
+                <Pencil className="w-3.5 h-3.5" /> Renombrar
               </button>
-            )}
-            {locationId && (
               <button
                 type="button"
                 onClick={handleDeleteLocation}
-                aria-label="Eliminar ubicación seleccionada"
-                className="btn-secondary px-3"
+                className="btn-secondary text-xs px-3 py-1.5"
               >
-                <Trash2 className="w-4 h-4" />
+                <Trash2 className="w-3.5 h-3.5" /> Eliminar
               </button>
-            )}
-          </div>
+            </div>
+          )}
           {locationMode ? (
             <div className="flex gap-2 mt-2">
               <input

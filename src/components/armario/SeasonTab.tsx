@@ -124,7 +124,7 @@ function AddSeasonForm({ onClose }: { onClose: () => void }) {
               onClick={() => setIcon(ic)}
               className={cx(
                 'w-9 h-9 rounded-lg text-lg transition border-2',
-                icon === ic ? 'border-brand-600 bg-brand-soft' : 'border-transparent bg-surface-soft hover:bg-surface'
+                icon === ic ? 'border-brand-500 bg-brand-500/15' : 'border-transparent bg-surface-soft hover:bg-surface'
               )}
             >
               {ic}

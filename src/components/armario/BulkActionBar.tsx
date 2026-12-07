@@ -72,7 +72,7 @@ export default function BulkActionBar({
                 'flex flex-col items-center gap-0.5 rounded-xl py-2 text-[11px] font-semibold transition disabled:opacity-40 ' +
                 (danger
                   ? 'text-red-600 bg-red-50 dark:bg-red-500/10'
-                  : 'text-ink bg-surface-soft hover:bg-brand-soft')
+                  : 'text-ink bg-surface-soft hover:bg-brand-500/15 hover:text-brand-500 active:bg-brand-500/15 active:text-brand-500')
               }
             >
               <Icon className="w-4 h-4" />

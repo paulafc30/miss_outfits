@@ -93,7 +93,7 @@ export default function BulkActionModal({
   const optionCls = (active: boolean) =>
     cx(
       'w-full text-left px-3.5 py-2.5 rounded-xl border-2 text-sm font-medium transition flex items-center gap-2',
-      active ? 'border-brand-600 bg-brand-soft text-ink' : 'border-line bg-surface text-ink/80 hover:bg-surface-soft',
+      active ? 'border-brand-500 bg-brand-500/15 text-brand-500 font-semibold' : 'border-line bg-surface text-ink/80 hover:bg-surface-soft',
     )
 
   return (

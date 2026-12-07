@@ -68,7 +68,7 @@ src/
 ├── lib/               # supabase, theme, description, bodyType, sizeFit, options, calendar, images...
 ├── store/             # search (Zustand)
 └── types/             # database.ts (Profile, Clothe, Outfit, Wear, Inspiration...)
-supabase/migrations/   # 31 migraciones numeradas 0001-0031, idempotentes
+supabase/migrations/   # 32 migraciones numeradas 0001-0032, idempotentes
 public/                # favicon, iconos PWA, manifest, service worker, vercel.json
 docs/                  # esta carpeta
 ```

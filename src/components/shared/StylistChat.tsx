@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { useProfile } from '@/hooks/useProfile'
 import { X, Send, MapPin, RefreshCw, Shirt, ThumbsUp, ThumbsDown, RotateCcw } from 'lucide-react'
 import { supabase } from '@/lib/supabase'
 import { cx, getErrorMessage } from '@/lib/utils'
@@ -223,6 +224,7 @@ export default function StylistChat() {
   const bottomRef = useRef<HTMLDivElement>(null)
   const inputRef = useRef<HTMLInputElement>(null)
   const { coords, asked, request: requestLocation } = useGeolocation()
+  const { data: profile } = useProfile()
 
   useEffect(() => {
     if (open && messages.length === 0) {
@@ -269,8 +271,9 @@ export default function StylistChat() {
       const res = await supabase.functions.invoke('chat-stylist', {
         body: {
           message: userMsg,
-          lat: coords?.lat ?? null,
-          lon: coords?.lon ?? null,
+          // ubicación del dispositivo (si la activó) o, si no, la ciudad guardada en el perfil
+          lat: coords?.lat ?? profile?.city_lat ?? null,
+          lon: coords?.lon ?? profile?.city_lon ?? null,
           history,
           suggested_ids,
         },

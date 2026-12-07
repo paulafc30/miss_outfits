@@ -3,6 +3,7 @@ import { corsHeaders } from '../_shared/cors.ts'
 import { enforceRateLimit, rateLimitResponse } from '../_shared/rateLimit.ts'
 import { callGroqWithRetry, GROQ_MODEL } from '../_shared/groq.ts'
 import { classifyCategory } from '../_shared/classify.ts'
+import { filterByClimate, filterGymFootwear, climatePromptRule, fetchSeasonNames } from '../_shared/outfitRules.ts'
 import { jsonResponse, internalError, validCoords } from '../_shared/http.ts'
 
 // Las 3 franjas fijas del carrusel del dashboard.
@@ -129,9 +130,12 @@ Deno.serve(async (req: Request) => {
       } catch { /* opcional */ }
     }
 
-    const inventory = (clothes ?? []).map((c) => {
+    const seasonNames = await fetchSeasonNames(supabase, (clothes ?? []).map((c) => c.id))
+
+    const inventoryAll = (clothes ?? []).map((c) => {
       const cat = c.category_id ? catMap[c.category_id] : null
       return {
+        temporadas: seasonNames[c.id] ?? [],
         id: c.id,
         nombre: c.name,
         marca: c.brand || null,
@@ -141,6 +145,10 @@ Deno.serve(async (req: Request) => {
         tipo: cat?.type || 'other',
       }
     })
+
+    // Reglas deterministas (no dependen de la IA): con frio fuera la ropa de verano,
+    // con calor fuera la de mucho abrigo.
+    const inventory = filterByClimate(inventoryAll, tempC)
 
     const gymTypes = ['sportswear']
     const swimTypes = ['swimwear']
@@ -194,10 +202,13 @@ Deno.serve(async (req: Request) => {
     // y bano) — antes se mandaba la lista completa dos veces, que era lo que
     // reventaba el limite de tokens por minuto de Groq.
     const nonGymItems = inventory.filter((item) => !gymTypes.includes(item.tipo) && !swimTypes.includes(item.tipo))
-    const gymItems = inventory.filter((item) => gymTypes.includes(item.tipo) || item.tipo === 'footwear' || item.tipo === 'accessory' || item.tipo === 'other')
+    // Gym: del calzado solo el que parece deportivo (running, training, deporte...)
+    const gymItems = filterGymFootwear(
+      inventory.filter((item) => gymTypes.includes(item.tipo) || item.tipo === 'footwear' || item.tipo === 'accessory' || item.tipo === 'other'),
+    )
 
     const tempRule = tempC !== null
-      ? `Temperatura actual: ${tempC}C. ${tempToSeason(tempC)}. Adapta la eleccion al clima (${tempC < 15 ? 'prioriza outerwear y capas' : tempC > 25 ? 'evita outerwear, prioriza ropa ligera' : 'capas opcionales'}).`
+      ? `Temperatura actual: ${tempC}C. ${tempToSeason(tempC)}. Adapta la eleccion al clima (${tempC < 15 ? 'prioriza outerwear y capas' : tempC > 25 ? 'evita outerwear, prioriza ropa ligera' : 'capas opcionales'}). ${climatePromptRule(tempC)}`
       : ''
 
     // 3. Un único prompt: pide 1 outfit por cada ocasión que falte
@@ -376,13 +387,17 @@ Responde UNICAMENTE con un objeto JSON valido, sin texto extra ni markdown, con 
       const cat = c?.category_id ? catMap[c.category_id] : null
       return cat?.type || 'other'
     }
+    const nonGymIdSet = new Set(nonGymItems.map((i) => i.id))
+    const gymIdSet = new Set(gymItems.map((i) => i.id))
     const nonGymHasBottomOption = nonGymItems.some((i) => i.tipo === 'bottom' || i.tipo === 'fullbody')
 
     const rowsToInsert: any[] = []
     for (const occasion of missing) {
       const outfit = generated.find((o: any) => o.occasion === occasion)
+      // Solo ids que pasaron los filtros de clima/gym (la IA a veces se inventa o se salta alguno)
+      const allowedIds = occasion === 'gym' ? gymIdSet : nonGymIdSet
       const validIds = Array.isArray(outfit?.item_ids)
-        ? outfit.item_ids.filter((id: string) => clothesMap[id])
+        ? outfit.item_ids.filter((id: string) => clothesMap[id] && allowedIds.has(id))
         : []
       // Gym: la regla de estructura pide 1 prenda deportiva + calzado opcional,
       // asi que un outfit valido puede tener una sola prenda. Si el armario

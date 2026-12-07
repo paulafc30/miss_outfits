@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { LogOut, User, Mail, Lock, Sun, Moon, Monitor, Info, Sparkles, Trash2, Ruler, Download, MessageCircle } from 'lucide-react'
+import { LogOut, User, Mail, Lock, MapPin, Sun, Moon, Monitor, Info, Sparkles, Trash2, Ruler, Download, MessageCircle } from 'lucide-react'
 import { exportArmario } from '@/lib/exportArmario'
 import { supabase } from '@/lib/supabase'
 import { useAuth } from '@/hooks/useAuth'
@@ -17,6 +17,8 @@ import AvatarPickerModal from '@/components/profile/AvatarPickerModal'
 import MeasurementsModal from '@/components/profile/MeasurementsModal'
 import BodyTypeCard from '@/components/profile/BodyTypeCard'
 import FeedbackModal from '@/components/profile/FeedbackModal'
+import CityModal from '@/components/profile/CityModal'
+import { cityLabel, type CityResult } from '@/lib/location'
 import type { Profile as ProfileType } from '@/types/database'
 
 type Field = 'username' | 'email' | 'password' | 'delete' | null
@@ -26,6 +28,7 @@ export default function Profile() {
   const [theme, setTheme] = useTheme()
   const confirm = useConfirm()
   const [showDiag, setShowDiag] = useState(false)
+  const [cityOpen, setCityOpen] = useState(false)
   const { data: profile } = useProfile()
   const updateProfile = useUpdateProfile()
 
@@ -189,6 +192,15 @@ export default function Profile() {
     }
   }
 
+  async function saveCity(city: CityResult | null) {
+    await updateProfile.mutateAsync(
+      city
+        ? { city: cityLabel(city), city_lat: city.lat, city_lon: city.lon }
+        : { city: null, city_lat: null, city_lon: null },
+    )
+    showToast('ok', city ? 'Ciudad guardada' : 'Ciudad quitada')
+  }
+
   async function handleSignOut() {
     const ok = await confirm({
       title: 'Cerrar sesión',
@@ -236,6 +248,7 @@ export default function Profile() {
         <SettingsRow icon={User}  label="Nombre"     value={username || 'Sin nombre'} onClick={() => setEditing('username')} />
         <SettingsRow icon={Mail}  label="Email"      value={email}                    onClick={() => setEditing('email')} />
         <SettingsRow icon={Lock}  label="Contraseña" value="••••••••"                  onClick={() => setEditing('password')} />
+        <SettingsRow icon={MapPin} label="Ciudad (clima)" value={profile?.city || 'Sin ciudad'} onClick={() => setCityOpen(true)} />
         <SettingsRow icon={Ruler} label="Medidas y tallas" value={profile?.bust_cm ? 'Configuradas' : 'Sin configurar'} onClick={() => setMeasurementsOpen(true)} />
         {avatarUrl && (
           <SettingsRow icon={Trash2} iconAccent="rose" label="Quitar foto de perfil" onClick={handleAvatarRemove} chevron={false} />
@@ -340,6 +353,12 @@ export default function Profile() {
         onClose={() => setMeasurementsOpen(false)}
         initial={profile ?? null}
         onSave={saveMeasurements}
+      />
+      <CityModal
+        open={cityOpen}
+        onClose={() => setCityOpen(false)}
+        current={profile?.city ?? null}
+        onSave={saveCity}
       />
       <FeedbackModal
         open={feedbackOpen}

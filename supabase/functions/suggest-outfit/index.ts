@@ -3,6 +3,7 @@ import { corsHeaders } from '../_shared/cors.ts'
 import { enforceRateLimit, rateLimitResponse } from '../_shared/rateLimit.ts'
 import { callGroqWithRetry, GROQ_MODEL } from '../_shared/groq.ts'
 import { classifyCategory } from '../_shared/classify.ts'
+import { filterByClimate, filterGymFootwear, climatePromptRule, fetchSeasonNames } from '../_shared/outfitRules.ts'
 import { jsonResponse, internalError, validCoords } from '../_shared/http.ts'
 
 const OCCASIONS: Record<string, string> = {
@@ -20,6 +21,11 @@ function tempToSeason(tempC: number): string {
   if (tempC >= 12) return 'fresco (otono/primavera, puede necesitar chaqueta)'
   if (tempC >= 5) return 'frio (otono/invierno, necesita capas y abrigo)'
   return 'frio intenso (invierno, abrigo obligatorio)'
+}
+
+// En gym, del calzado solo el que parece deportivo
+function filterGymFootwearIf<T extends { id: string; nombre: string; tags: string | null; tipo: string }>(isGym: boolean, items: T[]): T[] {
+  return isGym ? filterGymFootwear(items) : items
 }
 
 Deno.serve(async (req: Request) => {
@@ -87,9 +93,11 @@ Deno.serve(async (req: Request) => {
     }
 
     // Construir inventario enriquecido con tipo de prenda
-    const inventory = clothes.map((c) => {
+    const seasonNames = await fetchSeasonNames(supabase, clothes.map((c) => c.id))
+    const inventoryAll = clothes.map((c) => {
       const cat = c.category_id ? catMap[c.category_id] : null
       return {
+        temporadas: seasonNames[c.id] ?? [],
         id: c.id,
         nombre: c.name,
         marca: c.brand || null,
@@ -100,17 +108,20 @@ Deno.serve(async (req: Request) => {
       }
     })
 
+    // Reglas deterministas de clima: con frio fuera la ropa de verano, con calor la de mucho abrigo
+    const inventory = filterByClimate(inventoryAll, tempC)
+
     // Filtrar prendas incompatibles con la ocasion o la temperatura
     const gymTypes = ['sportswear']
     const swimTypes = ['swimwear']
 
-    const availableItems = inventory.filter((item) => {
+    const availableItems = filterGymFootwearIf(occasion === 'gym', inventory.filter((item) => {
       if (occasion === 'gym') return gymTypes.includes(item.tipo) || item.tipo === 'footwear' || item.tipo === 'accessory' || item.tipo === 'other'
       // Para ocasiones no-gym, excluir ropa de deporte y swimwear
       if (gymTypes.includes(item.tipo)) return false
       if (swimTypes.includes(item.tipo)) return false
       return true
-    })
+    }))
 
     if (availableItems.length < 3) {
       return jsonResponse({ error: 'No hay suficientes prendas disponibles para esta ocasion.' }, 400)
@@ -186,7 +197,7 @@ Deno.serve(async (req: Request) => {
 PROHIBIDO: combinar "swimwear" con cualquier otra categoria. PROHIBIDO: poner solo accesorios sin top+bottom o fullbody. PROHIBIDO: outfit sin parte de abajo (bottom o fullbody).`
 
     const tempRule = tempC !== null
-      ? `Temperatura actual: ${tempC}C. ${tempToSeason(tempC)}. Adapta la eleccion de prendas al clima (${tempC < 15 ? 'prioriza outerwear y capas' : tempC > 25 ? 'evita outerwear, prioriza ropa ligera' : 'capas opcionales'}).`
+      ? `Temperatura actual: ${tempC}C. ${tempToSeason(tempC)}. Adapta la eleccion de prendas al clima (${tempC < 15 ? 'prioriza outerwear y capas' : tempC > 25 ? 'evita outerwear, prioriza ropa ligera' : 'capas opcionales'}). ${climatePromptRule(tempC)}`
       : ''
 
     const prompt = `Eres un estilista personal experto en moda. El usuario tiene este armario (formato prenda: id, n=nombre, t=tipo, c=colores):
@@ -245,6 +256,12 @@ Responde UNICAMENTE con un objeto JSON valido, sin texto extra ni markdown:
 
     // Validacion basica: rechazar outfits sin top+bottom o fullbody (salvo gym)
     const clothesMap = Object.fromEntries(clothes.map((c) => [c.id, c]))
+    const allowedIds = new Set(availableItems.map((i) => i.id))
+    // Ignora ids que no pasaron los filtros de clima/gym (la IA a veces se salta alguno)
+    outfits = outfits.map((o: any) => ({
+      ...o,
+      item_ids: Array.isArray(o.item_ids) ? o.item_ids.filter((id: string) => allowedIds.has(id)) : o.item_ids,
+    }))
     const enriched = outfits
       .filter((outfit: any) => {
         if (!Array.isArray(outfit.item_ids) || outfit.item_ids.length < 2) return false

@@ -23,6 +23,10 @@ export interface Profile {
   top_size: string | null
   bottom_size: string | null
   shoe_size: string | null
+  /** Ciudad opcional para el clima cuando no hay ubicación del dispositivo. */
+  city: string | null
+  city_lat: number | null
+  city_lon: number | null
   created_at: string
   updated_at: string
 }

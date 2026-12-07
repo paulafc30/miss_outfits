@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { resolveCoords } from '@/lib/location'
 import { supabase } from '@/lib/supabase'
 import { formatISODate } from '@/lib/calendar'
 
@@ -26,17 +27,6 @@ export interface DailyOutfit {
   items: DailyOutfitItem[]
 }
 
-async function getGeolocation(): Promise<{ lat: number | null; lon: number | null }> {
-  try {
-    const pos = await new Promise<GeolocationPosition>((resolve, reject) =>
-      navigator.geolocation.getCurrentPosition(resolve, reject, { timeout: 5000 })
-    )
-    return { lat: pos.coords.latitude, lon: pos.coords.longitude }
-  } catch {
-    return { lat: null, lon: null }
-  }
-}
-
 /**
  * Trae los 3 outfits sugeridos del día (casual, gym, cena) para el
  * carrusel del dashboard. Se cachean en la tabla daily_outfit_suggestions
@@ -51,7 +41,7 @@ export function useDailyOutfits() {
       const { data: { session } } = await supabase.auth.getSession()
       if (!session) throw new Error('No hay sesión activa')
 
-      const { lat, lon } = await getGeolocation()
+      const { lat, lon } = await resolveCoords()
 
       const { data, error } = await supabase.functions.invoke('daily-outfits', {
         body: { lat, lon },

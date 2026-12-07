@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { resolveCoords } from '@/lib/location'
 import { supabase } from '@/lib/supabase'
 
 export type SuggestedOccasion = 'casual' | 'trabajo' | 'cena' | 'gym' | 'evento'
@@ -32,18 +33,8 @@ export function useOutfitSuggestion() {
       const { data: { session } } = await supabase.auth.getSession()
       if (!session) throw new Error('No hay sesión activa')
 
-      // Geoloc opcional
-      let lat: number | null = null
-      let lon: number | null = null
-      try {
-        const pos = await new Promise<GeolocationPosition>((resolve, reject) =>
-          navigator.geolocation.getCurrentPosition(resolve, reject, { timeout: 5000 })
-        )
-        lat = pos.coords.latitude
-        lon = pos.coords.longitude
-      } catch {
-        // continuar sin clima
-      }
+      // Ubicación del dispositivo o, si no la da, la ciudad del perfil (opcional)
+      const { lat, lon } = await resolveCoords()
 
       const { data, error: fnError } = await supabase.functions.invoke('suggest-outfit', {
         body: { occasion, lat, lon },

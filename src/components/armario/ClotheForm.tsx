@@ -265,7 +265,10 @@ export default function ClotheForm({
       // o, si la prenda nueva tiene foto, de todas (con tope de tiempo para no bloquear el guardado).
       const hashes = new Map<string, string>()
       if (coverHash) {
-        const withPhoto = allClothes.filter((c) => c.image_url)
+        // solo las prendas que no se descartan ya por categoría (ahorra descargas)
+        const withPhoto = allClothes.filter(
+          (c) => c.image_url && !(categoryId && c.category_id && c.category_id !== categoryId),
+        )
         const work = (async () => {
           for (let i = 0; i < withPhoto.length; i += 6) {
             const batch = withPhoto.slice(i, i + 6)

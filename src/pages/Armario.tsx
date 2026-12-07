@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { consumeSharedPayload } from '@/lib/sharedItem'
 import type { ClothePrefill } from '@/components/armario/ClotheForm'
-import { Plus, Settings2, Folder, Shirt, Sparkles } from 'lucide-react'
+import { Plus, Settings2, Folder, Shirt, Sparkles, MoreVertical, CheckSquare, ListChecks } from 'lucide-react'
 import EmptyState from '@/components/shared/EmptyState'
 import PlannedTodayBanner from '@/components/armario/PlannedTodayBanner'
 import DailyOutfitsCarousel from '@/components/armario/DailyOutfitsCarousel'
@@ -13,6 +13,10 @@ import SearchFilterPanel, { NO_LOCATION } from '@/components/shared/SearchFilter
 import { useLocations } from '@/hooks/useLocations'
 import { useSeasons, useClotheSeasons } from '@/hooks/useSeasons'
 import ClotheCard from '@/components/armario/ClotheCard'
+import BulkActionBar from '@/components/armario/BulkActionBar'
+import BulkActionModal, { type BulkKind } from '@/components/armario/BulkActionModal'
+import { useBulkDelete } from '@/hooks/useBulkClothes'
+import { useConfirm } from '@/components/shared/ConfirmModal'
 import ClotheForm from '@/components/armario/ClotheForm'
 import ClotheDetail from '@/components/armario/ClotheDetail'
 import CategoryManager from '@/components/armario/CategoryManager'
@@ -91,6 +95,33 @@ export default function Armario() {
   const [outfitEditing, setOutfitEditing] = useState<OutfitWithItems | null>(null)
   const [outfitSuggestOpen, setOutfitSuggestOpen] = useState(false)
 
+  // --- Selección múltiple (acciones en bloque) ---
+  // Se guarda por id, no por lo que se ve: sigue seleccionado aunque cambies de búsqueda o filtro.
+  const confirm = useConfirm()
+  const bulkDelete = useBulkDelete()
+  const [menuOpen, setMenuOpen] = useState(false)
+  const [selectMode, setSelectMode] = useState(false)
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set())
+  const [bulkKind, setBulkKind] = useState<BulkKind | null>(null)
+  const [bulkMsg, setBulkMsg] = useState<string | null>(null)
+
+  function toggleSelected(id: string) {
+    setSelectedIds((prev) => {
+      const next = new Set(prev)
+      if (next.has(id)) next.delete(id)
+      else next.add(id)
+      return next
+    })
+  }
+  function exitSelectMode() {
+    setSelectMode(false)
+    setSelectedIds(new Set())
+  }
+  function showBulkMsg(msg: string) {
+    setBulkMsg(msg)
+    window.setTimeout(() => setBulkMsg(null), 4000)
+  }
+
   const uniqueBrands = useMemo(() =>
     [...new Set(clothes.map((c) => c.brand).filter(Boolean) as string[])].sort(),
   [clothes])
@@ -135,6 +166,35 @@ export default function Armario() {
     })
   }, [clothes, query, filterCat, filters, categories, locations, activeSeasonIds, clotheSeasons])
 
+  // ids seleccionados que siguen existiendo (si se borra una prenda, desaparece de la selección)
+  const validSelected = useMemo(
+    () => [...selectedIds].filter((id) => clothes.some((c) => c.id === id)),
+    [selectedIds, clothes],
+  )
+  const hiddenSelected = validSelected.filter((id) => !filtered.some((c) => c.id === id)).length
+
+  useEffect(() => {
+    if (tab !== 'prendas') exitSelectMode()
+  }, [tab])
+
+  async function handleBulkDelete() {
+    const n = validSelected.length
+    const ok = await confirm({
+      title: `Eliminar ${n} prenda${n === 1 ? '' : 's'}`,
+      message: 'Se borrarán para siempre, con todas sus fotos. Esta acción no se puede deshacer.',
+      confirmText: 'Eliminar',
+      destructive: true,
+    })
+    if (!ok) return
+    try {
+      await bulkDelete.mutateAsync(validSelected)
+      showBulkMsg(`${n} prenda${n === 1 ? '' : 's'} eliminada${n === 1 ? '' : 's'}`)
+      exitSelectMode()
+    } catch {
+      showBulkMsg('No se pudieron eliminar todas las prendas. Inténtalo de nuevo.')
+    }
+  }
+
   const catMap = useMemo(() => Object.fromEntries(categories.map((c) => [c.id, c])), [categories])
 
   return (
@@ -151,6 +211,43 @@ export default function Armario() {
               <button onClick={() => setCatModal(true)} className="btn-secondary" title="Categorías">
                 <Settings2 className="w-4 h-4" />
               </button>
+              <div className="relative">
+                <button
+                  onClick={() => setMenuOpen((v) => !v)}
+                  className="btn-secondary px-2.5"
+                  title="Más opciones"
+                  aria-haspopup="menu"
+                  aria-expanded={menuOpen}
+                >
+                  <MoreVertical className="w-4 h-4" />
+                </button>
+                {menuOpen && (
+                  <>
+                    <div className="fixed inset-0 z-20" onClick={() => setMenuOpen(false)} />
+                    <div role="menu" className="absolute right-0 top-full mt-1.5 z-30 min-w-[210px] card shadow-lift p-1.5 bg-surface">
+                      <button
+                        role="menuitem"
+                        className="w-full flex items-center gap-2 px-3 py-2.5 rounded-lg text-sm text-left hover:bg-surface-soft"
+                        onClick={() => { setMenuOpen(false); setSelectMode(true) }}
+                      >
+                        <CheckSquare className="w-4 h-4 text-muted" /> Seleccionar prendas
+                      </button>
+                      <button
+                        role="menuitem"
+                        disabled={filtered.length === 0}
+                        className="w-full flex items-center gap-2 px-3 py-2.5 rounded-lg text-sm text-left hover:bg-surface-soft disabled:opacity-40"
+                        onClick={() => {
+                          setMenuOpen(false)
+                          setSelectMode(true)
+                          setSelectedIds((prev) => new Set([...prev, ...filtered.map((c) => c.id)]))
+                        }}
+                      >
+                        <ListChecks className="w-4 h-4 text-muted" /> Elegir las {filtered.length} visibles
+                      </button>
+                    </div>
+                  </>
+                )}
+              </div>
               <button onClick={() => { setEditing(null); setFormOpen(true) }} className="btn-primary">
                 <Plus className="w-4 h-4" /> Añadir
               </button>
@@ -278,7 +375,13 @@ export default function Armario() {
             <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-3">
               {filtered.map((c) => (
                 <ClotheCard key={c.id} clothe={c} category={c.category_id ? catMap[c.category_id] : undefined}
-                  onClick={() => { setSelected(c); setDetailOpen(true) }} />
+                  selectMode={selectMode}
+                  selected={selectedIds.has(c.id)}
+                  onLongPress={() => { setSelectMode(true); setSelectedIds((prev) => new Set(prev).add(c.id)) }}
+                  onClick={() => {
+                    if (selectMode) toggleSelected(c.id)
+                    else { setSelected(c); setDetailOpen(true) }
+                  }} />
               ))}
             </div>
           )}
@@ -331,6 +434,35 @@ export default function Armario() {
 
       {outfitSuggestOpen && (
         <OutfitSuggestionModal onClose={() => setOutfitSuggestOpen(false)} />
+      )}
+
+      {selectMode && tab === 'prendas' && (
+        <>
+          <div className="h-28" aria-hidden />
+          <BulkActionBar
+            count={validSelected.length}
+            hiddenCount={hiddenSelected}
+            visibleCount={filtered.length}
+            onSelectVisible={() => setSelectedIds((prev) => new Set([...prev, ...filtered.map((c) => c.id)]))}
+            onClear={() => setSelectedIds(new Set())}
+            onCancel={exitSelectMode}
+            onLocation={() => setBulkKind('location')}
+            onCategory={() => setBulkKind('category')}
+            onSeason={() => setBulkKind('season')}
+            onDelete={handleBulkDelete}
+          />
+        </>
+      )}
+      <BulkActionModal
+        kind={bulkKind}
+        ids={validSelected}
+        onClose={() => setBulkKind(null)}
+        onDone={(msg) => { showBulkMsg(msg); exitSelectMode() }}
+      />
+      {bulkMsg && (
+        <div role="status" className="fixed inset-x-4 bottom-[5.25rem] z-40 mx-auto max-w-sm rounded-2xl bg-ink text-page text-sm font-medium px-4 py-3 text-center shadow-lift">
+          {bulkMsg}
+        </div>
       )}
 
       <ClotheForm

@@ -15,7 +15,8 @@ const OCCASION_META: Record<DailyOccasion, { label: string; icon: typeof Sun }> 
 
 /** Collage a pantalla completa con las prendas del outfit, estilo "story". */
 function OutfitCollage({ items }: { items: DailyOutfit['items'] }) {
-  const shown = items.slice(0, 4)
+  // Hasta 6 prendas se ven todas; solo si hay más de 6 se muestra el "+N" sobre la última.
+  const shown = items.slice(0, 6)
   const extra = items.length - shown.length
 
   // Fondo claro fijo (no el color de la prenda) — evita que el hueco que
@@ -74,18 +75,34 @@ function OutfitCollage({ items }: { items: DailyOutfit['items'] }) {
       </div>
     )
   }
+  if (shown.length === 4) {
+    return (
+      <div className="w-full h-full grid grid-cols-2 grid-rows-2 gap-0.5">
+        {shown.map((item) => <Photo key={item.id} item={item} />)}
+      </div>
+    )
+  }
+  // 5 o 6 prendas: 2 filas. 5 → 2 arriba + 3 abajo; 6 → 3 + 3.
+  const topCount = shown.length === 5 ? 2 : 3
+  const top = shown.slice(0, topCount)
+  const bottom = shown.slice(topCount)
   return (
-    <div className="w-full h-full grid grid-cols-2 grid-rows-2 gap-0.5">
-      {shown.map((item, i) => (
-        <div key={item.id} className="relative">
-          <Photo item={item} />
-          {i === 3 && extra > 0 && (
-            <div className="absolute inset-0 bg-black/50 flex items-center justify-center">
-              <span className="text-white text-lg font-semibold">+{extra}</span>
-            </div>
-          )}
-        </div>
-      ))}
+    <div className="w-full h-full grid grid-rows-2 gap-0.5">
+      <div className="grid gap-0.5 min-h-0" style={{ gridTemplateColumns: `repeat(${top.length}, minmax(0, 1fr))` }}>
+        {top.map((item) => <div key={item.id} className="min-h-0 min-w-0"><Photo item={item} /></div>)}
+      </div>
+      <div className="grid gap-0.5 min-h-0" style={{ gridTemplateColumns: `repeat(${bottom.length}, minmax(0, 1fr))` }}>
+        {bottom.map((item, i) => (
+          <div key={item.id} className="relative min-h-0 min-w-0">
+            <Photo item={item} />
+            {i === bottom.length - 1 && extra > 0 && (
+              <div className="absolute inset-0 bg-black/50 flex items-center justify-center">
+                <span className="text-white text-lg font-semibold">+{extra}</span>
+              </div>
+            )}
+          </div>
+        ))}
+      </div>
     </div>
   )
 }

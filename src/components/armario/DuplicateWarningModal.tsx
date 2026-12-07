@@ -54,8 +54,9 @@ export default function DuplicateWarningModal({
                 {(clothe.image_url ?? fallbackImgs?.[clothe.id]) ? (
                   <img src={(clothe.image_url ?? fallbackImgs?.[clothe.id])!} alt="" className="w-full h-full object-cover" />
                 ) : (
-                  <div className="w-full h-full flex items-center justify-center">
-                    <ImageOff className="w-6 h-6 text-muted/50" />
+                  <div className="w-full h-full flex flex-col items-center justify-center">
+                    <ImageOff className="w-5 h-5 text-muted/50" />
+                    <span className="text-[10px] text-muted/70 mt-0.5">Sin foto</span>
                   </div>
                 )}
               </div>

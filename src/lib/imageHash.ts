@@ -166,14 +166,15 @@ export async function hashFile(file: Blob): Promise<string | null> {
 }
 
 /** Firma visual (serializada) de una foto por URL (con caché). Devuelve null si no se puede descargar. */
-export async function hashUrl(url: string): Promise<string | null> {
+export async function hashUrl(url: string, signal?: AbortSignal): Promise<string | null> {
   const cached = memory.get(url) ?? readCache()[url]
   if (cached) {
     memory.set(url, cached)
     return cached
   }
   try {
-    const res = await fetch(url)
+    if (signal?.aborted) return null
+    const res = await fetch(url, { signal })
     if (!res.ok) return null
     const h = await hashFile(await res.blob())
     if (h) {

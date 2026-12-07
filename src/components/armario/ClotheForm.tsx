@@ -18,7 +18,7 @@ import { uploadImage, deleteImage } from '@/lib/images'
 import { supabase } from '@/lib/supabase'
 import { useAuth } from '@/hooks/useAuth'
 import { SIZE_OPTIONS, MATERIAL_OPTIONS } from '@/lib/options'
-import { fetchUrlPreview, cx, getErrorMessage } from '@/lib/utils'
+import { fetchUrlPreview, cx, getErrorMessage, isOffline } from '@/lib/utils'
 import { isImageUrl } from '@/lib/sharedItem'
 import { useConfirm } from '@/components/shared/ConfirmModal'
 import { extractDominantColorName } from '@/lib/colorExtraction'
@@ -274,14 +274,20 @@ export default function ClotheForm({
         const withPhoto = allClothes.filter(
           (c) => c.image_url && !(categoryId && c.category_id && c.category_id !== categoryId),
         )
+        // Sin red no merece la pena intentarlo; y al pasar el tiempo CANCELAMOS las descargas
+        // pendientes para que no le quiten ancho de banda a la subida de la foto.
+        const ctrl = new AbortController()
         const work = (async () => {
-          for (let i = 0; i < withPhoto.length; i += 6) {
-            const batch = withPhoto.slice(i, i + 6)
-            const res = await Promise.all(batch.map((c) => hashUrl(c.image_url!)))
+          for (let i = 0; i < withPhoto.length && !ctrl.signal.aborted; i += 4) {
+            const batch = withPhoto.slice(i, i + 4)
+            const res = await Promise.all(batch.map((c) => hashUrl(c.image_url!, ctrl.signal)))
             batch.forEach((c, j) => { const h = res[j]; if (h) hashes.set(c.id, h) })
           }
         })()
-        await Promise.race([work, new Promise((r) => setTimeout(r, 8000))])
+        if (!isOffline()) {
+          await Promise.race([work, new Promise((r) => setTimeout(r, 4000))])
+        }
+        ctrl.abort()
       }
 
       return findDuplicates(

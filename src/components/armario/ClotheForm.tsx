@@ -247,19 +247,23 @@ export default function ClotheForm({
         }
       } else if (item.kind === 'new-file') {
         const up = await uploadImage(item.file, userId)
-        await supabase.from('clothe_images').insert({
+        const { error: insErr } = await supabase.from('clothe_images').insert({
           clothe_id: clotheId, user_id: userId, url: up.url, path: up.path, position: i,
         })
+        if (insErr) throw insErr
       } else if (item.kind === 'new-url') {
-        await supabase.from('clothe_images').insert({
+        const { error: insErr } = await supabase.from('clothe_images').insert({
           clothe_id: clotheId, user_id: userId, url: item.url, path: null, position: i,
         })
+        if (insErr) throw insErr
       }
     }
   }
 
   /** Busca prendas ya guardadas que se parezcan a la que se está creando. */
   async function checkDuplicates(): Promise<DuplicateMatch[]> {
+    // Las prendas en venta o ya vendidas no cuentan como "ya la tienes" (muchas no tienen ni foto).
+    const comparable = allClothes.filter((c) => c.status !== 'en_venta' && c.status !== 'vendida')
     try {
       const cover = images[0]
       const coverHash = cover
@@ -271,7 +275,7 @@ export default function ClotheForm({
       const hashes = new Map<string, string>()
       if (coverHash) {
         // solo las prendas que no se descartan ya por categoría (ahorra descargas)
-        const withPhoto = allClothes.filter(
+        const withPhoto = comparable.filter(
           (c) => c.image_url && !(categoryId && c.category_id && c.category_id !== categoryId),
         )
         // Sin red no merece la pena intentarlo; y al pasar el tiempo CANCELAMOS las descargas
@@ -292,7 +296,7 @@ export default function ClotheForm({
 
       return findDuplicates(
         { name, brand, categoryId, colors: colorNames, imageHash: coverHash },
-        allClothes,
+        comparable,
         hashes,
       )
     } catch {
@@ -352,8 +356,18 @@ export default function ClotheForm({
         clotheId = created.id
       }
 
-      await syncImages(clotheId, user.id)
-      await setClotheSeasonsM.mutateAsync({ clotheId, seasonIds: selectedSeasonIds })
+      try {
+        await syncImages(clotheId, user.id)
+        await setClotheSeasonsM.mutateAsync({ clotheId, seasonIds: selectedSeasonIds })
+      } catch (stepErr) {
+        // Si la prenda es nueva y falla la subida de fotos (mala conexión…), la borramos: así no
+        // queda una prenda vacía y sin foto, y al reintentar no se crean duplicados.
+        if (!clothe) {
+          await supabase.from('clothes').delete().eq('id', clotheId)
+          await qc.invalidateQueries({ queryKey: ['clothes'] })
+        }
+        throw stepErr
+      }
       // Las fotos se suben DESPUÉS de crear la prenda (y un trigger de la base de datos rellena
       // su portada). Hay que refrescar ahora, si no el listado se queda con la prenda sin foto
       // hasta recargar la página.

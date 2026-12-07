@@ -201,9 +201,9 @@ export default function Armario() {
     <div className="px-4 pb-4 space-y-5">
       <PlannedTodayBanner />
       <div className="flex items-end justify-between gap-3">
-        <div>
-          <h1 className="heading-xl">Miss Outfits</h1>
-          <p className="text-sm text-muted mt-0.5">{clothes.length} prendas · {outfits.length} outfits</p>
+        <div className="min-w-0">
+          <h1 className="heading-xl !text-2xl sm:!text-3xl whitespace-nowrap">Miss Outfits</h1>
+          <p className="text-xs sm:text-sm text-muted mt-0.5 whitespace-nowrap">{clothes.length} prendas · {outfits.length} outfits</p>
         </div>
         <div className="flex gap-2">
           {tab === 'prendas' && (

@@ -142,7 +142,7 @@ export default function ClotheForm({
         })
     } else {
       setName(prefill?.name ?? '')
-      setCategoryId(''); setSelectedSeasonIds([]); setBrand(''); setSize(''); setColorSelections([]); setMaterial('')
+      setLocationId(''); setCategoryId(''); setSelectedSeasonIds([]); setBrand(''); setSize(''); setColorSelections([]); setMaterial('')
       setTags('')
       setNotes(prefill?.notes ?? '')
       setPrice(prefill?.price != null ? String(prefill.price) : '')

@@ -3,7 +3,7 @@ import { Sun, Dumbbell, Moon, Loader2, Shirt, Sparkles, BookmarkPlus, Check, Ref
 import { useDailyOutfits, useRateDailyOutfit, type DailyOccasion, type DailyOutfit } from '@/hooks/useDailyOutfits'
 import { useAuth } from '@/hooks/useAuth'
 import { useCreateOutfit } from '@/hooks/useOutfits'
-import { cx } from '@/lib/utils'
+import { cx, getErrorMessage } from '@/lib/utils'
 
 const DAILY_OCCASIONS: DailyOccasion[] = ['casual', 'gym', 'cena']
 
@@ -346,7 +346,7 @@ export default function DailyOutfitsCarousel() {
 
       {error && !isLoading && (
         <div className="card p-4 text-xs text-red-600 dark:text-red-400 bg-red-50 dark:bg-red-500/10 border border-red-200 dark:border-red-500/20">
-          No se pudieron cargar los outfits de hoy: {(error as Error).message}
+          No se pudieron cargar los outfits de hoy: {getErrorMessage(error, 'Inténtalo de nuevo en un rato.')}
         </div>
       )}
 

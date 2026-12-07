@@ -6,6 +6,7 @@ import { useAuth } from '@/hooks/useAuth'
 import { useProfile, useUpdateProfile } from '@/hooks/useProfile'
 import { useTheme, ThemeChoice } from '@/lib/theme'
 import { cx, getErrorMessage } from '@/lib/utils'
+import { authErrorMessage } from '@/lib/authErrors'
 import { uploadAvatar, deleteAvatar } from '@/lib/images'
 import { compressImage } from '@/lib/imageCompression'
 import { useConfirm } from '@/components/shared/ConfirmModal'
@@ -73,7 +74,7 @@ export default function Profile() {
       await exportArmario()
       showToast('ok', 'Exportacion descargada (JSON + CSV)')
     } catch (err) {
-      showToast('err', getErrorMessage(err, 'Error al exportar'))
+      showToast('err', getErrorMessage(err, 'No se pudo exportar. Inténtalo de nuevo.'))
     } finally {
       setExporting(false)
     }
@@ -150,19 +151,19 @@ export default function Profile() {
       setUsername(value)
       showToast('ok', 'Nombre actualizado')
     } catch (err) {
-      return { error: getErrorMessage(err, 'Error al guardar') }
+      return { error: getErrorMessage(err, 'No se pudo guardar. Inténtalo de nuevo.') }
     }
   }
 
   async function saveEmail(value: string) {
     const { error } = await supabase.auth.updateUser({ email: value })
-    if (error) return { error: error.message }
+    if (error) return { error: authErrorMessage(error) }
     return { info: 'Te enviamos un correo para confirmar el cambio.' }
   }
 
   async function savePassword(value: string) {
     const { error } = await supabase.auth.updateUser({ password: value })
-    if (error) return { error: error.message }
+    if (error) return { error: authErrorMessage(error) }
     showToast('ok', 'Contraseña actualizada')
   }
 
@@ -171,7 +172,7 @@ export default function Profile() {
       await updateProfile.mutateAsync(patch)
       showToast('ok', 'Medidas guardadas')
     } catch (err) {
-      return { error: getErrorMessage(err, 'Error al guardar medidas') }
+      return { error: getErrorMessage(err, 'No se pudieron guardar las medidas. Inténtalo de nuevo.') }
     }
   }
 

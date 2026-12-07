@@ -355,7 +355,7 @@ export default function ClotheForm({
       onSaved?.()
       onClose()
     } catch (err) {
-      setError(getErrorMessage(err, 'Error al guardar'))
+      setError(getErrorMessage(err, 'No se pudo guardar. Inténtalo de nuevo.'))
     } finally {
       setSubmitting(false)
     }

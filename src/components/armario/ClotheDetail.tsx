@@ -114,7 +114,7 @@ export default function ClotheDetail({
       onClose()
     } catch (err) {
       console.error('Error moviendo a venta', err)
-      setMoveError(getErrorMessage(err, 'No se pudo mover. Mira la consola del navegador para más detalles.'))
+      setMoveError(getErrorMessage(err, 'No se pudo mover. Inténtalo de nuevo.'))
     } finally {
       setMoving(false)
     }

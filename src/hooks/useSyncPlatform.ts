@@ -1,5 +1,6 @@
 // PAUSADO: la sincronización con Vinted/Wallapop está oculta en la UI (ver pages/Venta.tsx).
 // Este módulo se conserva para reactivarla.
+import { getErrorMessage } from '@/lib/utils'
 import { useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { supabase } from '@/lib/supabase'
@@ -114,7 +115,7 @@ export function useSyncPlatform() {
       setResult({ total_found: items.length, synced: items.length })
       await qc.invalidateQueries({ queryKey: ['clothes'] })
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Error desconocido')
+      setError(getErrorMessage(err, 'No se ha podido sincronizar. Inténtalo de nuevo.'))
     } finally {
       setLoading(false)
     }

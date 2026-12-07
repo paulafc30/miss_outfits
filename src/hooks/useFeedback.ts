@@ -85,7 +85,7 @@ export function useSubmitFeedback() {
           const json = await res.json().catch(() => ({}))
           emailSent = res.ok && json.ok !== false
           if (!emailSent) {
-            emailError = json.errors?.map((e: { message?: string }) => e.message).join(', ') ?? `HTTP ${res.status}`
+            emailError = json.errors?.map((e: { message?: string }) => e.message).join(', ') ?? 'envío fallido'
           }
         } catch (err) {
           emailError = getErrorMessage(err, 'Error de red')

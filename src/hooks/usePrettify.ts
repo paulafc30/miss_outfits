@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { getErrorMessage, isOffline, OFFLINE_MESSAGE } from '@/lib/utils'
 
 /**
  * "Prettify" — retoque de foto de producto al estilo catálogo de tienda:
@@ -45,6 +46,7 @@ export function usePrettify() {
     setProgress(0)
     setError(null)
     try {
+      if (isOffline()) throw new Error(OFFLINE_MESSAGE)
       const { removeBackground } = await import('@imgly/background-removal')
 
       // Normalizamos el formato ANTES de pasarlo al modelo. Sin esto, si la
@@ -76,7 +78,7 @@ export function usePrettify() {
       setStatus('done')
       return result
     } catch (err) {
-      const msg = err instanceof Error ? err.message : String(err)
+      const msg = getErrorMessage(err, 'No se ha podido quitar el fondo de esta imagen. Prueba con otra foto.')
       setError(msg)
       setStatus('error')
       throw new Error(msg)

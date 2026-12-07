@@ -123,7 +123,7 @@ export default function MultiImagePicker({
       }
       onChange(next)
     } catch (e) {
-      setError(getErrorMessage(e, 'Error al aplicar el retoque'))
+      setError(getErrorMessage(e, 'No se pudo aplicar el retoque. Inténtalo de nuevo.'))
     } finally {
       setPrettifyingIdx(null)
     }

@@ -292,8 +292,8 @@ export default function StylistChat() {
         setMessages((prev) => [...prev, {
           role: 'assistant',
           content: isRateLimit
-            ? 'Groq tiene un limite de peticiones por minuto. Reintentando automaticamente...'
-            : errMsg,
+            ? 'Hay muchas peticiones seguidas. Reintentando automáticamente...'
+            : getErrorMessage({ message: errMsg, status: (res.error as { context?: { status?: number } } | null)?.context?.status }, 'El asistente no está disponible ahora mismo. Inténtalo de nuevo.'),
           isError: true,
           isRateLimit,
           retryText: userMsg,

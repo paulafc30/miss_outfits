@@ -83,17 +83,65 @@ function extractPriceFromMeta(data: unknown): number | undefined {
   return undefined
 }
 
-/**
- * Extrae un mensaje legible de un valor capturado en un `catch` (que en TS es
- * `unknown`). Acepta `Error`, objetos con `message` (p. ej. PostgrestError de
- * Supabase) y cae al texto de respaldo en cualquier otro caso.
- */
-export function getErrorMessage(err: unknown, fallback = 'Ha ocurrido un error'): string {
+export const OFFLINE_MESSAGE = 'Sin conexión. Revisa tu WiFi o tus datos e inténtalo de nuevo.'
+
+/** ¿El navegador sabe que no hay red? */
+export function isOffline(): boolean {
+  return typeof navigator !== 'undefined' && navigator.onLine === false
+}
+
+/** Mensaje técnico de una excepción cualquiera (solo para detectar el tipo de fallo; nunca se muestra tal cual). */
+function rawMessage(err: unknown): string {
+  if (typeof err === 'string') return err
   if (err instanceof Error && err.message) return err.message
-  if (typeof err === 'object' && err !== null && 'message' in err) {
-    const m = (err as { message?: unknown }).message
-    if (typeof m === 'string' && m) return m
+  if (typeof err === 'object' && err !== null) {
+    const o = err as { message?: unknown; error_description?: unknown; error?: unknown }
+    for (const v of [o.message, o.error_description, o.error]) if (typeof v === 'string' && v) return v
   }
+  return ''
+}
+
+/** Los mensajes que escribimos nosotros en español (con tildes/ñ o frases típicas) sí se pueden enseñar. */
+function looksLikeOurOwnMessage(m: string): boolean {
+  if (m.length > 200 || /[{}<>]|https?:|undefined|null|relation |column |violates|constraint|syntax|stack|\bat \w+\.|\bHTTP \d|\bnon-2xx|jwt|postgrest|supabase|edge function/i.test(m)) return false
+  return /[áéíóúñ¿¡]/i.test(m) || /^(No |Necesitas|Sin |El |La |Los |Las |Hay |Falta|Demasiad|Ese |Esa |Tu |Esta |Este |Elige|Escribe|Indica)/.test(m)
+}
+
+/**
+ * Convierte cualquier error capturado en un `catch` en un mensaje amable para el
+ * usuario (sin textos técnicos en inglés ni detalles internos). El error real se
+ * deja en la consola del navegador para depurar: `console.error('[app] …')`.
+ */
+export function getErrorMessage(err: unknown, fallback = 'Ha ocurrido un error. Inténtalo de nuevo.'): string {
+  console.error('[app]', err)
+  const raw = rawMessage(err)
+  const m = raw.toLowerCase()
+  const code = typeof err === 'object' && err !== null ? String((err as { code?: unknown }).code ?? '') : ''
+  const status = typeof err === 'object' && err !== null ? Number((err as { status?: unknown }).status) : NaN
+
+  if (isOffline()) return OFFLINE_MESSAGE
+  if (/failed to fetch|load failed|networkerror|network request failed|network error|dynamically imported module|importing a module script|err_internet|err_network|fetch failed|abort/.test(m)) {
+    return 'Problema de conexión. Revisa tu internet e inténtalo de nuevo.'
+  }
+  if (/timeout|timed out|etimedout/.test(m)) return 'La conexión ha tardado demasiado. Inténtalo de nuevo.'
+  if (/jwt expired|invalid jwt|not authenticated|refresh token|auth session missing/.test(m) || status === 401) {
+    return 'Tu sesión ha caducado. Vuelve a iniciar sesión.'
+  }
+  if (code === '42501' || /row-level security|permission denied|not allowed/.test(m) || status === 403) {
+    return 'No tienes permiso para hacer esto.'
+  }
+  if (code === '23505' || /duplicate key|already exists/.test(m)) return 'Ya existe un elemento igual.'
+  if (code === '23503' || /foreign key/.test(m)) return 'Esto está en uso en otro sitio y no se puede cambiar así.'
+  if (status === 413 || /payload too large|too large|exceeded the maximum|file size/.test(m)) {
+    return 'El archivo es demasiado grande. Prueba con uno más pequeño.'
+  }
+  if (status === 429 || /rate limit|too many requests|demasiadas/.test(m)) {
+    return 'Demasiadas peticiones seguidas. Espera un momento e inténtalo de nuevo.'
+  }
+  if (status >= 500 || /bad gateway|service unavailable|internal server error|non-2xx/.test(m)) {
+    return 'El servidor no responde ahora mismo. Inténtalo en unos minutos.'
+  }
+  if (raw && looksLikeOurOwnMessage(raw)) return raw
   return fallback
 }
 

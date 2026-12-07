@@ -1,3 +1,4 @@
+import { getErrorMessage } from '@/lib/utils'
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { ArrowRight, Sparkles } from 'lucide-react'
@@ -25,7 +26,7 @@ export default function Login() {
       await startDemoSession(await getToken())
       navigate('/armario', { replace: true })
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'No se ha podido iniciar la demo.')
+      setError(getErrorMessage(err, 'No se ha podido iniciar la demo.'))
     } finally {
       setDemoLoading(false)
     }
@@ -41,7 +42,7 @@ export default function Login() {
       if (error) return setError(authErrorMessage(error))
       navigate('/armario', { replace: true })
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'No se ha podido iniciar sesión.')
+      setError(getErrorMessage(err, 'No se ha podido iniciar sesión.'))
     } finally {
       setLoading(false)
     }

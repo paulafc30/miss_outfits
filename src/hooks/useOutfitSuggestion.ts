@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { getErrorMessage } from '@/lib/utils'
 import { resolveCoords } from '@/lib/location'
 import { supabase } from '@/lib/supabase'
 
@@ -46,7 +47,7 @@ export function useOutfitSuggestion() {
 
       setOutfits(data.outfits)
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Error desconocido')
+      setError(getErrorMessage(err, 'No se han podido generar sugerencias ahora mismo. Inténtalo de nuevo.'))
     } finally {
       setLoading(false)
     }

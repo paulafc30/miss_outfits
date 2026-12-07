@@ -115,7 +115,7 @@ export default function OutfitForm({ open, onClose, outfit }: { open: boolean; o
       await syncOutfitImages(outfitId, user.id)
       onClose()
     } catch (err) {
-      setError(getErrorMessage(err, 'Error al guardar'))
+      setError(getErrorMessage(err, 'No se pudo guardar. Inténtalo de nuevo.'))
     } finally {
       setSubmitting(false)
     }

@@ -1,5 +1,5 @@
-import { describe, it, expect } from 'vitest'
-import { safeHttpUrl, getErrorMessage, formatPrice } from '../utils'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { safeHttpUrl, getErrorMessage, formatPrice, OFFLINE_MESSAGE } from '../utils'
 
 describe('safeHttpUrl', () => {
   it('acepta http y https', () => {
@@ -16,11 +16,29 @@ describe('safeHttpUrl', () => {
 })
 
 describe('getErrorMessage', () => {
-  it('lee Error, objetos con message y usa el respaldo', () => {
-    expect(getErrorMessage(new Error('boom'))).toBe('boom')
-    expect(getErrorMessage({ message: 'de postgrest' })).toBe('de postgrest')
-    expect(getErrorMessage('texto', 'respaldo')).toBe('respaldo')
-    expect(getErrorMessage(undefined)).toBe('Ha ocurrido un error')
+  beforeEach(() => { vi.spyOn(console, 'error').mockImplementation(() => {}) })
+  afterEach(() => { vi.restoreAllMocks() })
+
+  it('no enseña textos técnicos en inglés: usa el respaldo', () => {
+    expect(getErrorMessage(new Error('boom'), 'respaldo')).toBe('respaldo')
+    expect(getErrorMessage({ message: 'relation "x" does not exist' }, 'respaldo')).toBe('respaldo')
+    expect(getErrorMessage(undefined)).toBe('Ha ocurrido un error. Inténtalo de nuevo.')
+  })
+  it('conserva los mensajes en español escritos por la app', () => {
+    expect(getErrorMessage(new Error('No se pudo girar esa foto'), 'x')).toBe('No se pudo girar esa foto')
+  })
+  it('traduce fallos de red, sesión, permisos y servidor', () => {
+    expect(getErrorMessage(new TypeError('Failed to fetch'))).toMatch(/conexión/)
+    expect(getErrorMessage(new Error('Failed to fetch dynamically imported module: https://x/a.js'))).toMatch(/conexión/)
+    expect(getErrorMessage({ message: 'JWT expired' })).toMatch(/sesión/)
+    expect(getErrorMessage({ code: '42501', message: 'new row violates row-level security policy' })).toMatch(/permiso/)
+    expect(getErrorMessage({ code: '23505', message: 'duplicate key value' })).toMatch(/Ya existe/)
+    expect(getErrorMessage({ status: 503, message: 'x' })).toMatch(/servidor/)
+  })
+  it('sin conexión del navegador siempre avisa de eso', () => {
+    vi.stubGlobal('navigator', { onLine: false })
+    expect(getErrorMessage(new Error('lo que sea'))).toBe(OFFLINE_MESSAGE)
+    vi.unstubAllGlobals()
   })
 })
 

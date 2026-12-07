@@ -107,7 +107,7 @@ export default function WishlistForm({
       else await create.mutateAsync(payload)
       onClose()
     } catch (e) {
-      setError(getErrorMessage(e, 'Error al guardar'))
+      setError(getErrorMessage(e, 'No se pudo guardar. Inténtalo de nuevo.'))
     } finally {
       setSubmitting(false)
     }

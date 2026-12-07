@@ -1,3 +1,4 @@
+import { getErrorMessage } from '@/lib/utils'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { supabase } from '@/lib/supabase'
@@ -24,7 +25,7 @@ export default function ForgotPassword() {
       if (error) return setError(authErrorMessage(error))
       setInfo('Revisa tu correo para el enlace de recuperación.')
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'No se ha podido enviar el enlace.')
+      setError(getErrorMessage(err, 'No se ha podido enviar el enlace.'))
     } finally {
       setLoading(false)
     }

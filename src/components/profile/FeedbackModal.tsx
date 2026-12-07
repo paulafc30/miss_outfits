@@ -115,11 +115,6 @@ export default function FeedbackModal({
                 className="inline-flex items-center gap-1.5 text-xs text-brand-700 hover:underline">
                 <Mail className="w-3.5 h-3.5" /> {SUPPORT_EMAIL}
               </a>
-              {result.emailError && (
-                <p className="text-[11px] text-muted">
-                  Detalle: {result.emailError}
-                </p>
-              )}
             </div>
           )}
           <div className="flex gap-2">

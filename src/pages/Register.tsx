@@ -1,3 +1,4 @@
+import { getErrorMessage } from '@/lib/utils'
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { ArrowRight } from 'lucide-react'
@@ -29,7 +30,7 @@ export default function Register() {
       if (data.session) navigate('/armario', { replace: true })
       else setInfo('Te hemos enviado un email para confirmar tu cuenta.')
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'No se ha podido crear la cuenta.')
+      setError(getErrorMessage(err, 'No se ha podido crear la cuenta.'))
     } finally {
       setLoading(false)
     }
